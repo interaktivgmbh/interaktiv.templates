@@ -1,9 +1,10 @@
+from interaktiv.templates.contenttypes.template import ITemplate
 from plone.app.uuid.utils import uuidToObject
 from uuid import uuid4
 from zope.globalrequest import getRequest
 
 
-def get_schema_from_template(schema: dict) -> dict:
+def get_schema_from_template(schema: dict, portal_type: str) -> dict:
     request = getRequest()
     if not request:
         return schema
@@ -14,7 +15,10 @@ def get_schema_from_template(schema: dict) -> dict:
     template_uid = request.form.get("template", "")
     template = uuidToObject(template_uid)
 
-    if not template:
+    if not ITemplate.providedBy(template):
+        return schema
+
+    if portal_type not in (template.template_types or []):
         return schema
 
     template_blocks = getattr(template, "blocks", {})

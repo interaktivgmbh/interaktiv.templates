@@ -2,6 +2,7 @@ from base64 import b64encode
 from interaktiv.templates.services.types.get import InteraktivTemplatesTypesGet
 from interaktiv.templates.testing import INTEGRATION_TESTING
 from interaktiv.templates.tests import TestCase
+from plone import api
 from plone.app.testing import SITE_OWNER_NAME
 from plone.app.testing import SITE_OWNER_PASSWORD
 from plone.restapi.services.types.get import TypesGet
@@ -55,5 +56,47 @@ class TestTemplatesTypesGet(TestCase):
 
         # post condition
         mock_super_reply.assert_called_once()
-        mock_get_schema_from_template.assert_called_once_with(mock_schema)
+        mock_get_schema_from_template.assert_called_once_with(mock_schema, "Document")
         self.assertEqual(result, mock_schema)
+
+    def create_template(self) -> None:
+        templates_container = api.content.create(
+            container=self.portal, type="TemplatesContainer", id="templates_container"
+        )
+        template = api.content.create(
+            container=templates_container,
+            type="Template",
+            id="template",
+            template_types=["Document"],
+            blocks={"block-1": {"@type": "slate", "value": "Template Value"}},
+            blocks_layout={"items": ["block-1"]},
+        )
+        self.request.form["template"] = template.UID()
+
+    def test_services_types_get__released_type_gets_template_blocks(self):
+        # setup
+        self.create_template()
+        service = self.traverse("/plone/@types/Document", method="GET")
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        blocks = result["properties"]["blocks"]["default"]
+        self.assertListEqual(
+            [block.get("value") for block in blocks.values()], ["Template Value"]
+        )
+
+    def test_services_types_get__unreleased_type_gets_no_template_blocks(self):
+        # setup
+        self.create_template()
+        service = self.traverse("/plone/@types/Event", method="GET")
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        blocks = result["properties"]["blocks"].get("default", {})
+        self.assertNotIn(
+            "Template Value", [block.get("value") for block in blocks.values()]
+        )
