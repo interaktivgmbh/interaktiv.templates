@@ -10,4 +10,11 @@
     <indexed_attr value="template_thumbnail" />
   </index>
 
+  <column value="template_types" />
+  <index meta_type="KeywordIndex"
+         name="template_types"
+  >
+    <indexed_attr value="template_types" />
+  </index>
+
 </object>

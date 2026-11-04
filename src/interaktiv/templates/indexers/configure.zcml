@@ -3,4 +3,12 @@
       factory="interaktiv.templates.indexers.template_thumbnail.TemplateThumbnailIndexer"
       name="template_thumbnail"
       />
+  <adapter
+      factory=".template_types.template_types_indexer"
+      name="template_types"
+      />
+  <adapter
+      factory=".template_types.template_types_not_indexed"
+      name="template_types"
+      />
 </configure>

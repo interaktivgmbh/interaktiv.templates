@@ -12,4 +12,13 @@
       handler="interaktiv.templates.upgrades.v1000_to_v1001.upgrade"
       />
 
+  <genericsetup:upgradeStep
+      title="Add template_types index and metadata column"
+      description="Add the template_types index and metadata column, assign Document to templates without content types"
+      profile="interaktiv.templates:default"
+      source="1001"
+      destination="1002"
+      handler="interaktiv.templates.upgrades.v1001_to_v1002.upgrade"
+      />
+
 </configure>
