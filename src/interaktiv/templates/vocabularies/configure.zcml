@@ -5,4 +5,9 @@
       component=".blocks_content_types.blocks_content_types"
       />
 
+  <utility
+      name="interaktiv.templates.AvailableContentTypes"
+      component=".blocks_content_types.available_content_types"
+      />
+
 </configure>

@@ -1,0 +1,19 @@
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:browser="http://namespaces.zope.org/browser"
+    >
+
+  <browser:page
+      name="interaktiv-templates-controlpanel"
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot"
+      class=".settings.TemplatesSettingsView"
+      permission="cmf.ManagePortal"
+      layer="interaktiv.templates.interfaces.IInteraktivTemplatesLayer"
+      />
+
+  <adapter
+      factory=".settings.TemplatesSettingsPanel"
+      name="interaktiv-templates"
+      />
+
+</configure>

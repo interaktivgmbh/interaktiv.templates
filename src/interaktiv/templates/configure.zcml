@@ -16,6 +16,7 @@
   <include file="profiles.zcml" />
 
   <include package=".contenttypes" />
+  <include package=".controlpanels" />
   <include package=".indexers" />
   <include package=".services" />
   <include package=".permissions" />

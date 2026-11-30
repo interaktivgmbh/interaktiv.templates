@@ -3,6 +3,8 @@
           i18n:domain="interaktiv.templates"
 >
 
-  <!-- -*- extra stuff goes here -*- -->
+  <records interface="interaktiv.templates.interfaces.IInteraktivTemplatesSettings"
+           prefix="interaktiv.templates"
+  />
 
 </registry>

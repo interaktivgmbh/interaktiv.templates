@@ -21,4 +21,13 @@
       handler="interaktiv.templates.upgrades.v1001_to_v1002.upgrade"
       />
 
+  <genericsetup:upgradeStep
+      title="Add the settings and the control panel"
+      description="Add the setting for the content types with templates, empty: every content type with blocks as before"
+      profile="interaktiv.templates:default"
+      source="1002"
+      destination="1003"
+      handler="interaktiv.templates.upgrades.v1002_to_v1003.upgrade"
+      />
+
 </configure>

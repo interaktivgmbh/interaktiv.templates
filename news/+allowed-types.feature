@@ -1,0 +1,1 @@
+Added a control panel "Templates" with the setting `allowed_types`: the content types templates are offered for. Without a choice templates are offered for every content type with blocks, as before. The upgrade step to profile version 1003 adds the setting, empty, and the control panel.

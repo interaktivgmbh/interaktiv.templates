@@ -3,6 +3,17 @@
         name="portal_controlpanel"
 >
 
-  <!-- -*- extra stuff goes here -*- -->
+  <configlet action_id="interaktiv-templates"
+             appId="interaktiv.templates"
+             category="Products"
+             condition_expr=""
+             title="Templates"
+             url_expr="string:${portal_url}/@@interaktiv-templates-controlpanel"
+             visible="True"
+             i18n:attributes="title"
+             i18n:domain="interaktiv.templates"
+  >
+    <permission>Manage portal</permission>
+  </configlet>
 
 </object>

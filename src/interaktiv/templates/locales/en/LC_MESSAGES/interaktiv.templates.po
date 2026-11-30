@@ -83,3 +83,22 @@ msgstr ""
 #: ../controlpanels/templates/settings.pt:36
 msgid "save_interaktiv_templates_Settings"
 msgstr ""
+
+#. Default: "Templates are offered for these content types only. Without a choice they are offered for every content type with blocks."
+#: ../interfaces.py
+msgid "help_allowed_types"
+msgstr ""
+
+#. Default: "Content types with templates"
+#: ../interfaces.py
+msgid "label_allowed_types"
+msgstr ""
+
+#. Default: "Templates"
+#: ../controlpanels/settings.py
+msgid "label_templates_controlpanel"
+msgstr ""
+
+#: ../profiles/default/controlpanel.xml
+msgid "Templates"
+msgstr ""
