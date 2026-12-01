@@ -1,3 +1,4 @@
+from Acquisition import aq_base
 from plone import api
 from plone.dexterity.interfaces import IDexterityFTI
 from plone.dexterity.utils import iterSchemataForType
@@ -41,9 +42,28 @@ def _blocks_content_type_terms() -> list[SimpleTerm]:
     ]
 
 
+def allowed_types() -> list[str]:
+    """The types templates are offered for; empty means every type with blocks."""
+    return api.portal.get_registry_record(ALLOWED_TYPES_RECORD, default=None) or []
+
+
+def is_allowed_type(portal_type: str) -> bool:
+    allowed = allowed_types()
+
+    return not allowed or portal_type in allowed
+
+
 @provider(IVocabularyFactory)
 def blocks_content_types(context=None) -> SimpleVocabulary:
-    return _sorted_vocabulary(_blocks_content_type_terms())
+    """The types a template can be for; a template keeps the ones it has."""
+    kept = getattr(aq_base(context), "template_types", None) or []
+    terms = [
+        term
+        for term in _blocks_content_type_terms()
+        if is_allowed_type(term.value) or term.value in kept
+    ]
+
+    return _sorted_vocabulary(terms)
 
 
 @provider(IVocabularyFactory)
@@ -51,7 +71,6 @@ def available_content_types(context=None) -> SimpleVocabulary:
     """The choice of the setting: every type with blocks, and what is stored."""
     terms = _blocks_content_type_terms()
     known = {term.value for term in terms}
-    stored = api.portal.get_registry_record(ALLOWED_TYPES_RECORD, default=None) or []
-    terms += [_term(value, value) for value in stored if value not in known]
+    terms += [_term(value, value) for value in allowed_types() if value not in known]
 
     return _sorted_vocabulary(terms)

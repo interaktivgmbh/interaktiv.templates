@@ -100,3 +100,35 @@ class TestTemplatesTypesGet(TestCase):
         self.assertNotIn(
             "Template Value", [block.get("value") for block in blocks.values()]
         )
+
+    def test_services_types_get__type_not_allowed_gets_no_template_blocks(self):
+        # setup
+        self.create_template()
+        api.portal.set_registry_record("interaktiv.templates.allowed_types", ["Event"])
+        service = self.traverse("/plone/@types/Document", method="GET")
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        blocks = result["properties"]["blocks"].get("default", {})
+        self.assertNotIn(
+            "Template Value", [block.get("value") for block in blocks.values()]
+        )
+
+    def test_services_types_get__allowed_type_gets_template_blocks(self):
+        # setup
+        self.create_template()
+        api.portal.set_registry_record(
+            "interaktiv.templates.allowed_types", ["Document"]
+        )
+        service = self.traverse("/plone/@types/Document", method="GET")
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        blocks = result["properties"]["blocks"]["default"]
+        self.assertListEqual(
+            [block.get("value") for block in blocks.values()], ["Template Value"]
+        )

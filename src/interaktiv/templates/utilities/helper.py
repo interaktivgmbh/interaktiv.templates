@@ -1,4 +1,5 @@
 from interaktiv.templates.contenttypes.template import ITemplate
+from interaktiv.templates.vocabularies.blocks_content_types import is_allowed_type
 from plone.app.uuid.utils import uuidToObject
 from uuid import uuid4
 from zope.globalrequest import getRequest
@@ -19,6 +20,9 @@ def get_schema_from_template(schema: dict, portal_type: str) -> dict:
         return schema
 
     if portal_type not in (template.template_types or []):
+        return schema
+
+    if not is_allowed_type(portal_type):
         return schema
 
     template_blocks = getattr(template, "blocks", {})

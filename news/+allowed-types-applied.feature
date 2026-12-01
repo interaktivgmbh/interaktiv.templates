@@ -1,0 +1,1 @@
+The setting `allowed_types` is applied: the content types of a template are chosen from the allowed ones, and `@types?template=` leaves a type that is not allowed without the blocks of the template. A template keeps a type it already has; stored values are not changed.

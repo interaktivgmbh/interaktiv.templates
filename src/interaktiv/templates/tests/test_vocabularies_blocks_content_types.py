@@ -4,6 +4,7 @@ from interaktiv.templates.vocabularies.blocks_content_types import blocks_conten
 from plone import api
 from zope.component import getUtility
 from zope.schema.interfaces import IVocabularyFactory
+from zope.schema.interfaces import WrongContainedType
 
 
 class TestBlocksContentTypesVocabulary(TestCase):
@@ -72,3 +73,67 @@ class TestBlocksContentTypesVocabulary(TestCase):
             [term.value for term in result],
             [term.value for term in blocks_content_types(self.portal)],
         )
+
+
+class TestBlocksContentTypesVocabularyAllowedTypes(TestCase):
+    layer = INTEGRATION_TESTING
+
+    RECORD = "interaktiv.templates.allowed_types"
+
+    def setUp(self):
+        super().setUp()
+        self.templates_container = api.content.create(
+            container=self.portal, type="TemplatesContainer", id="templates_container"
+        )
+        self.template = api.content.create(
+            container=self.templates_container,
+            type="Template",
+            id="template_a",
+            template_types=["Document"],
+        )
+
+    def test_vocabulary__contains_only_allowed_types(self):
+        # setup
+        api.portal.set_registry_record(self.RECORD, ["Event", "News Item"])
+
+        # do it
+        result = blocks_content_types(self.portal)
+
+        # postcondition
+        self.assertSetEqual(set(result.by_value), {"Event", "News Item"})
+
+    def test_vocabulary__contains_all_types_without_a_choice(self):
+        # setup
+        api.portal.set_registry_record(self.RECORD, [])
+
+        # do it
+        result = blocks_content_types(self.portal)
+
+        # postcondition
+        self.assertSetEqual(set(result.by_value), {"Document", "Event", "News Item"})
+
+    def test_vocabulary__template_keeps_its_type_that_is_no_longer_allowed(self):
+        # setup
+        api.portal.set_registry_record(self.RECORD, ["Event"])
+
+        # do it
+        result = blocks_content_types(self.template)
+
+        # postcondition
+        self.assertSetEqual(set(result.by_value), {"Document", "Event"})
+
+    def test_vocabulary__content_in_a_template_offers_only_allowed_types(self):
+        # setup
+        api.portal.set_registry_record(self.RECORD, ["Event"])
+        page = api.content.create(container=self.template, type="Document", id="page-a")
+
+        # do it
+        result = blocks_content_types(page)
+
+        # postcondition
+        self.assertSetEqual(set(result.by_value), {"Event"})
+
+    def test_setting__refuses_a_type_without_blocks(self):
+        # do it
+        with self.assertRaises(WrongContainedType):
+            api.portal.set_registry_record(self.RECORD, ["Event", "Folder"])
