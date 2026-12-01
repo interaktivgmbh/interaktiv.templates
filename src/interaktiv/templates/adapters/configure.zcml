@@ -1,0 +1,13 @@
+<configure xmlns="http://namespaces.zope.org/zope">
+
+  <!-- plone.restapi asks for a schema provider by the name of the field first -->
+  <adapter
+      factory=".template_blocks.TemplateBlocksSchemaProvider"
+      name="blocks"
+      />
+  <adapter
+      factory=".template_blocks.TemplateBlocksSchemaProvider"
+      name="blocks_layout"
+      />
+
+</configure>

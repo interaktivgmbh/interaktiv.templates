@@ -1,5 +1,4 @@
 from base64 import b64encode
-from interaktiv.templates.services.types.get import InteraktivTemplatesTypesGet
 from interaktiv.templates.testing import INTEGRATION_TESTING
 from interaktiv.templates.tests import TestCase
 from plone import api
@@ -7,19 +6,16 @@ from plone.app.testing import SITE_OWNER_NAME
 from plone.app.testing import SITE_OWNER_PASSWORD
 from plone.restapi.services.types.get import TypesGet
 from plone.restapi.testing import RelativeSession
-from unittest.mock import patch
+from Products.Five.browser import BrowserView
 from zope.event import notify
 from ZPublisher.pubevents import PubStart
 
 
-class TestTemplatesTypesGet(TestCase):
+class TestTemplateBlocksSchemaProvider(TestCase):
     layer = INTEGRATION_TESTING
-    service: InteraktivTemplatesTypesGet
 
     def setUp(self):
         super().setUp()
-
-        self.service = self.traverse("/plone/@types/Document", method="GET")
 
         portal_url = self.portal.absolute_url()
         self.api_session = RelativeSession(portal_url, test=self)
@@ -38,27 +34,6 @@ class TestTemplatesTypesGet(TestCase):
         notify(PubStart(request))
         return request.traverse(path)
 
-    def test_services_types_get__processes_schema(self):
-        # setup
-        mock_schema = {"properties": {}}
-
-        # do it
-        with (
-            patch.object(
-                TypesGet, "reply_for_type", return_value=mock_schema
-            ) as mock_super_reply,
-            patch(
-                "interaktiv.templates.services.types.get.get_schema_from_template",
-                return_value=mock_schema,
-            ) as mock_get_schema_from_template,
-        ):
-            result = self.service.reply_for_type()
-
-        # post condition
-        mock_super_reply.assert_called_once()
-        mock_get_schema_from_template.assert_called_once_with(mock_schema, "Document")
-        self.assertEqual(result, mock_schema)
-
     def create_template(self) -> None:
         templates_container = api.content.create(
             container=self.portal, type="TemplatesContainer", id="templates_container"
@@ -73,7 +48,7 @@ class TestTemplatesTypesGet(TestCase):
         )
         self.request.form["template"] = template.UID()
 
-    def test_services_types_get__released_type_gets_template_blocks(self):
+    def test_types__released_type_gets_template_blocks(self):
         # setup
         self.create_template()
         service = self.traverse("/plone/@types/Document", method="GET")
@@ -87,7 +62,7 @@ class TestTemplatesTypesGet(TestCase):
             [block.get("value") for block in blocks.values()], ["Template Value"]
         )
 
-    def test_services_types_get__unreleased_type_gets_no_template_blocks(self):
+    def test_types__unreleased_type_gets_no_template_blocks(self):
         # setup
         self.create_template()
         service = self.traverse("/plone/@types/Event", method="GET")
@@ -101,7 +76,7 @@ class TestTemplatesTypesGet(TestCase):
             "Template Value", [block.get("value") for block in blocks.values()]
         )
 
-    def test_services_types_get__type_not_allowed_gets_no_template_blocks(self):
+    def test_types__type_not_allowed_gets_no_template_blocks(self):
         # setup
         self.create_template()
         api.portal.set_registry_record("interaktiv.templates.allowed_types", ["Event"])
@@ -116,7 +91,7 @@ class TestTemplatesTypesGet(TestCase):
             "Template Value", [block.get("value") for block in blocks.values()]
         )
 
-    def test_services_types_get__allowed_type_gets_template_blocks(self):
+    def test_types__allowed_type_gets_template_blocks(self):
         # setup
         self.create_template()
         api.portal.set_registry_record(
@@ -128,6 +103,65 @@ class TestTemplatesTypesGet(TestCase):
         result = service.reply()
 
         # postcondition
+        blocks = result["properties"]["blocks"]["default"]
+        self.assertListEqual(
+            [block.get("value") for block in blocks.values()], ["Template Value"]
+        )
+
+    def test_types__service_is_the_one_of_plone_restapi(self):
+        # do it
+        result = self.traverse("/plone/@types/Document", method="GET")
+
+        # postcondition
+        self.assertIn(TypesGet, type(result).__mro__)
+        self.assertEqual(type(result).__mro__[1], TypesGet)
+
+    def test_types__blocks_and_layout_share_new_ids(self):
+        # setup
+        self.create_template()
+        service = self.traverse("/plone/@types/Document", method="GET")
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        blocks = result["properties"]["blocks"]["default"]
+        layout = result["properties"]["blocks_layout"]["default"]
+        self.assertListEqual(layout["items"], list(blocks))
+        self.assertNotIn("block-1", blocks)
+
+    def test_types__without_template_keeps_the_defaults_of_the_type(self):
+        # setup
+        service = self.traverse("/plone/@types/Document", method="GET")
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        blocks = result["properties"]["blocks"].get("default", {})
+        self.assertNotIn(
+            "Template Value", [block.get("value") for block in blocks.values()]
+        )
+
+    def test_types__override_of_another_package_keeps_its_own_and_gets_blocks(self):
+        # setup
+        # plone.rest mixes the view in the same way when it registers a service
+        class OtherTypesGet(TypesGet, BrowserView):
+            def reply_for_type(self):
+                schema = super().reply_for_type()
+                schema["properties"]["title"]["default"] = "Titel A"
+                return schema
+
+        self.create_template()
+        self.traverse("/plone/@types/Document", method="GET")
+        service = OtherTypesGet(self.portal, self.request)
+        service.params = ["Document"]
+
+        # do it
+        result = service.reply()
+
+        # postcondition
+        self.assertEqual(result["properties"]["title"]["default"], "Titel A")
         blocks = result["properties"]["blocks"]["default"]
         self.assertListEqual(
             [block.get("value") for block in blocks.values()], ["Template Value"]

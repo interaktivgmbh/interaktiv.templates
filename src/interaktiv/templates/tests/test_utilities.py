@@ -1,131 +1,73 @@
-from interaktiv.templates.contenttypes.template import ITemplate
 from interaktiv.templates.testing import INTEGRATION_TESTING
 from interaktiv.templates.tests import TestCase
-from interaktiv.templates.utilities.helper import get_schema_from_template
+from interaktiv.templates.utilities.helper import requested_portal_type
+from interaktiv.templates.utilities.helper import template_blocks
+from interaktiv.templates.utilities.helper import TEMPLATE_BLOCKS_KEY
 from plone import api
 from unittest.mock import MagicMock
-from unittest.mock import patch
-from zope.interface import alsoProvides
+from zope.annotation.interfaces import IAnnotations
 
 
-class TestHelper(TestCase):
+class TestRequestedPortalType(TestCase):
     layer = INTEGRATION_TESTING
 
-    def test_no_request_returns_same_schema(self):
+    def request_with_steps(self, steps: list) -> MagicMock:
+        request = MagicMock()
+        request.steps = steps
+        return request
+
+    def test_requested_portal_type__is_the_step_after_the_service(self):
         # setup
-        schema = {"properties": {}}
+        request = self.request_with_steps(["plone", "@types", "News Item"])
 
         # do it
-        with patch(
-            "interaktiv.templates.utilities.helper.getRequest", return_value=None
-        ):
-            result = get_schema_from_template(schema, "Document")
+        result = requested_portal_type(request)
 
         # postcondition
-        self.assertEqual(result, schema)
+        self.assertEqual(result, "News Item")
 
-    def test_no_blocks_layout_in_properties_returns_same_schema(self):
+    def test_requested_portal_type__none_for_another_service(self):
         # setup
-        schema = {"properties": {}}
-        mock_request = MagicMock()
+        request = self.request_with_steps(["plone", "@search"])
 
         # do it
-        with patch(
-            "interaktiv.templates.utilities.helper.getRequest",
-            return_value=mock_request,
-        ):
-            result = get_schema_from_template(schema, "Document")
+        result = requested_portal_type(request)
 
         # postcondition
-        self.assertEqual(result, schema)
+        self.assertIsNone(result)
 
-    def test_template_not_found_returns_same_schema(self):
+    def test_requested_portal_type__none_for_the_list_of_types(self):
         # setup
-        schema = {"properties": {"blocks_layout": {}}}
-        mock_request = MagicMock()
-        mock_request.form = {"template": "nonexistent-template-id"}
+        request = self.request_with_steps(["plone", "@types"])
 
         # do it
-        with patch(
-            "interaktiv.templates.utilities.helper.getRequest",
-            return_value=mock_request,
-        ):
-            result = get_schema_from_template(schema, "Document")
+        result = requested_portal_type(request)
 
         # postcondition
-        self.assertEqual(result, schema)
+        self.assertIsNone(result)
 
-    def test_template_blocks_missing_returns_same_schema(self):
+    def test_requested_portal_type__none_for_a_single_field(self):
         # setup
-        schema = {"properties": {"blocks_layout": {}}}
-        mock_request = MagicMock()
-        mock_request.form = {"template": "template-id"}
-        mock_template = MagicMock()
-        alsoProvides(mock_template, ITemplate)
-        mock_template.template_types = ["Document"]
-        mock_template.blocks = {}
-        mock_template.blocks_layout = {}
+        request = self.request_with_steps(["plone", "@types", "Document", "title"])
 
         # do it
-        with (
-            patch(
-                "interaktiv.templates.utilities.helper.getRequest",
-                return_value=mock_request,
-            ),
-            patch(
-                "interaktiv.templates.utilities.helper.uuidToObject",
-                return_value=mock_template,
-            ),
-        ):
-            result = get_schema_from_template(schema, "Document")
+        result = requested_portal_type(request)
 
         # postcondition
-        self.assertEqual(result, schema)
+        self.assertIsNone(result)
 
-    def test_schema_updated_with_template_blocks(self):
+    def test_requested_portal_type__none_without_steps(self):
         # setup
-        schema = {
-            "properties": {
-                "blocks": {"default": {}},
-                "blocks_layout": {"default": {"items": []}},
-            }
-        }
-        mock_request = MagicMock()
-        mock_request.form = {"template": "template-id"}
-        mock_template = MagicMock()
-        alsoProvides(mock_template, ITemplate)
-        mock_template.template_types = ["Document"]
-        mock_template.blocks = {"block-1": {"type": "text"}}
-        mock_template.blocks_layout = {"items": ["block-1"]}
+        request = MagicMock(spec=[])
 
         # do it
-        with (
-            patch(
-                "interaktiv.templates.utilities.helper.getRequest",
-                return_value=mock_request,
-            ),
-            patch(
-                "interaktiv.templates.utilities.helper.uuidToObject",
-                return_value=mock_template,
-            ),
-            patch(
-                "interaktiv.templates.utilities.helper.uuid4",
-                side_effect=["new-block-id"],
-            ),
-        ):
-            result = get_schema_from_template(schema, "Document")
+        result = requested_portal_type(request)
 
         # postcondition
-        expected_schema = {
-            "properties": {
-                "blocks": {"default": {"new-block-id": {"type": "text"}}},
-                "blocks_layout": {"default": {"items": ["new-block-id"]}},
-            }
-        }
-        self.assertEqual(result, expected_schema)
+        self.assertIsNone(result)
 
 
-class TestHelperTemplateTypes(TestCase):
+class TestTemplateBlocks(TestCase):
     layer = INTEGRATION_TESTING
 
     def setUp(self):
@@ -142,45 +84,45 @@ class TestHelperTemplateTypes(TestCase):
             blocks_layout={"items": ["block-1"]},
         )
         self.request.form["template"] = self.template.UID()
+        self.steps = self.request.steps
+        self.request.steps = ["plone", "@types", "Document"]
 
     def tearDown(self):
         self.request.form.pop("template", None)
+        self.request.steps = self.steps
+        IAnnotations(self.request).pop(TEMPLATE_BLOCKS_KEY, None)
         super().tearDown()
-
-    def get_schema(self) -> dict:
-        return {
-            "properties": {
-                "blocks": {"default": {}},
-                "blocks_layout": {"default": {"items": []}},
-            }
-        }
 
     def test_released_type__applies_template_blocks(self):
         # do it
-        result = get_schema_from_template(self.get_schema(), "Document")
+        result = template_blocks(self.request)
 
         # postcondition
-        blocks = result["properties"]["blocks"]["default"]
-        self.assertListEqual(list(blocks.values()), [{"@type": "slate"}])
+        self.assertListEqual(list(result["blocks"].values()), [{"@type": "slate"}])
+        self.assertListEqual(result["blocks_layout"]["items"], list(result["blocks"]))
+        self.assertNotIn("block-1", result["blocks"])
 
-    def test_unreleased_type__keeps_schema(self):
+    def test_unreleased_type__none(self):
+        # setup
+        self.request.steps = ["plone", "@types", "Event"]
+
         # do it
-        result = get_schema_from_template(self.get_schema(), "Event")
+        result = template_blocks(self.request)
 
         # postcondition
-        self.assertDictEqual(result, self.get_schema())
+        self.assertIsNone(result)
 
-    def test_template_without_types__keeps_schema(self):
+    def test_template_without_types__none(self):
         # setup
         self.template.template_types = None
 
         # do it
-        result = get_schema_from_template(self.get_schema(), "Document")
+        result = template_blocks(self.request)
 
         # postcondition
-        self.assertDictEqual(result, self.get_schema())
+        self.assertIsNone(result)
 
-    def test_uid_of_non_template__keeps_schema(self):
+    def test_uid_of_non_template__none(self):
         # setup
         document = api.content.create(
             container=self.template,
@@ -195,7 +137,43 @@ class TestHelperTemplateTypes(TestCase):
         self.assertListEqual(document.template_types, ["Document"])
 
         # do it
-        result = get_schema_from_template(self.get_schema(), "Document")
+        result = template_blocks(self.request)
 
         # postcondition
-        self.assertDictEqual(result, self.get_schema())
+        self.assertIsNone(result)
+
+    def test_template_without_blocks__none(self):
+        # setup
+        self.template.blocks = {}
+        self.template.blocks_layout = {"items": []}
+
+        # do it
+        result = template_blocks(self.request)
+
+        # postcondition
+        self.assertIsNone(result)
+
+    def test_unknown_template__none(self):
+        # setup
+        self.request.form["template"] = "uid-a"
+
+        # do it
+        result = template_blocks(self.request)
+
+        # postcondition
+        self.assertIsNone(result)
+
+    def test_no_request__none(self):
+        # do it
+        result = template_blocks(None)
+
+        # postcondition
+        self.assertIsNone(result)
+
+    def test_asked_twice__same_ids(self):
+        # do it
+        first = template_blocks(self.request)
+        second = template_blocks(self.request)
+
+        # postcondition
+        self.assertListEqual(list(first["blocks"]), list(second["blocks"]))

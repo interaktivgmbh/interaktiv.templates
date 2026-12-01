@@ -5,6 +5,5 @@
       file="meta.zcml"
       />
 
-  <include package=".types" />
   <include package=".templatescontainer" />
 </configure>

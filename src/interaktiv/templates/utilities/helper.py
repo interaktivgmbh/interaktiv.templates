@@ -2,45 +2,62 @@ from interaktiv.templates.contenttypes.template import ITemplate
 from interaktiv.templates.vocabularies.blocks_content_types import is_allowed_type
 from plone.app.uuid.utils import uuidToObject
 from uuid import uuid4
-from zope.globalrequest import getRequest
+from zope.annotation.interfaces import IAnnotations
 
 
-def get_schema_from_template(schema: dict, portal_type: str) -> dict:
-    request = getRequest()
-    if not request:
-        return schema
+TYPES_SERVICE = "@types"
+TEMPLATE_BLOCKS_KEY = "interaktiv.templates.template_blocks"
 
-    if "blocks_layout" not in schema["properties"]:
-        return schema
 
-    template_uid = request.form.get("template", "")
-    template = uuidToObject(template_uid)
+def requested_portal_type(request) -> str | None:
+    """The type a request to @types/<type> asks the schema of."""
+    steps = list(getattr(request, "steps", None) or [])
+    if TYPES_SERVICE not in steps:
+        return None
 
+    params = steps[len(steps) - steps[::-1].index(TYPES_SERVICE) :]
+
+    return params[0] if len(params) == 1 else None
+
+
+def _template_blocks(request) -> dict | None:
+    portal_type = requested_portal_type(request)
+    if portal_type is None:
+        return None
+
+    template = uuidToObject(request.form.get("template", ""))
     if not ITemplate.providedBy(template):
-        return schema
+        return None
 
     if portal_type not in (template.template_types or []):
-        return schema
+        return None
 
     if not is_allowed_type(portal_type):
-        return schema
+        return None
 
     template_blocks = getattr(template, "blocks", {})
     template_blocks_layout = getattr(template, "blocks_layout", {})
     if not (template_blocks and template_blocks_layout):
-        return schema
+        return None
 
-    schema["properties"]["blocks"]["default"] = {}
-    schema["properties"]["blocks_layout"]["default"]["items"] = []
+    blocks = {}
     for block_id in template_blocks_layout["items"]:
-        new_block_id = str(uuid4())
+        blocks[str(uuid4())] = template_blocks[block_id]
 
-        schema["properties"]["blocks"]["default"][new_block_id] = template_blocks[
-            block_id
-        ]
-        schema["properties"]["blocks_layout"]["default"]["items"].append(new_block_id)
+    return {"blocks": blocks, "blocks_layout": {"items": list(blocks)}}
 
-    return schema
+
+def template_blocks(request) -> dict | None:
+    """The blocks of the template the request names, under new ids; None without."""
+    if request is None:
+        return None
+
+    # both fields are asked one after the other and need the same ids
+    annotations = IAnnotations(request)
+    if TEMPLATE_BLOCKS_KEY not in annotations:
+        annotations[TEMPLATE_BLOCKS_KEY] = _template_blocks(request)
+
+    return annotations[TEMPLATE_BLOCKS_KEY]
 
 
 def common_prefix_length(path1: tuple[str, ...], path2: tuple[str, ...]) -> int:
